@@ -1,0 +1,550 @@
+DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>SentiSense — Sentiment Analyzer</title>
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Mono:wght@300;400;500&display=swap" rel="stylesheet"/>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #0a0a0f;
+      --surface: #13131a;
+      --border: #1e1e2e;
+      --text: #e8e8f0;
+      --muted: #6b6b80;
+      --positive: #00e5a0;
+      --negative: #ff4d6d;
+      --neutral: #7b8cde;
+      --accent: #c8f564;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Syne', sans-serif;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 40px 20px;
+      overflow-x: hidden;
+    }
+
+    /* Animated background grid */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background-image:
+        linear-gradient(rgba(200, 245, 100, 0.03) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(200, 245, 100, 0.03) 1px, transparent 1px);
+      background-size: 40px 40px;
+      z-index: 0;
+      pointer-events: none;
+    }
+
+    .container {
+      position: relative;
+      z-index: 1;
+      width: 100%;
+      max-width: 720px;
+    }
+
+    /* Header */
+    .header {
+      text-align: center;
+      margin-bottom: 48px;
+      animation: fadeDown 0.6s ease both;
+    }
+
+    .logo-badge {
+      display: inline-block;
+      background: var(--accent);
+      color: #0a0a0f;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 3px;
+      text-transform: uppercase;
+      padding: 5px 14px;
+      border-radius: 2px;
+      margin-bottom: 20px;
+    }
+
+    h1 {
+      font-size: clamp(2.4rem, 6vw, 4rem);
+      font-weight: 800;
+      line-height: 1;
+      letter-spacing: -2px;
+      margin-bottom: 12px;
+    }
+
+    h1 span {
+      color: var(--accent);
+    }
+
+    .subtitle {
+      font-family: 'DM Mono', monospace;
+      font-size: 13px;
+      color: var(--muted);
+      letter-spacing: 1px;
+    }
+
+    /* Card */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 36px;
+      margin-bottom: 24px;
+      animation: fadeUp 0.6s ease 0.1s both;
+    }
+
+    .card-label {
+      font-family: 'DM Mono', monospace;
+      font-size: 11px;
+      color: var(--muted);
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      margin-bottom: 12px;
+    }
+
+    textarea {
+      width: 100%;
+      min-height: 150px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      color: var(--text);
+      font-family: 'DM Mono', monospace;
+      font-size: 14px;
+      line-height: 1.7;
+      padding: 16px;
+      resize: vertical;
+      transition: border-color 0.2s;
+      outline: none;
+    }
+
+    textarea:focus {
+      border-color: var(--accent);
+    }
+
+    textarea::placeholder { color: var(--muted); }
+
+    .char-count {
+      font-family: 'DM Mono', monospace;
+      font-size: 11px;
+      color: var(--muted);
+      text-align: right;
+      margin-top: 8px;
+    }
+
+    /* Example pills */
+    .examples {
+      margin-top: 16px;
+    }
+
+    .examples-label {
+      font-family: 'DM Mono', monospace;
+      font-size: 11px;
+      color: var(--muted);
+      margin-bottom: 10px;
+      letter-spacing: 1px;
+    }
+
+    .pill-row {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .pill {
+      font-family: 'DM Mono', monospace;
+      font-size: 11px;
+      padding: 5px 12px;
+      border-radius: 20px;
+      cursor: pointer;
+      border: 1px solid;
+      transition: all 0.2s;
+      background: transparent;
+    }
+
+    .pill.pos { color: var(--positive); border-color: var(--positive); }
+    .pill.neg { color: var(--negative); border-color: var(--negative); }
+    .pill.neu { color: var(--neutral); border-color: var(--neutral); }
+
+    .pill:hover { opacity: 0.7; transform: scale(0.97); }
+
+    /* Button */
+    .btn {
+      width: 100%;
+      margin-top: 20px;
+      padding: 16px;
+      background: var(--accent);
+      color: #0a0a0f;
+      border: none;
+      border-radius: 10px;
+      font-family: 'Syne', sans-serif;
+      font-size: 15px;
+      font-weight: 700;
+      letter-spacing: 1px;
+      cursor: pointer;
+      transition: all 0.2s;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+    }
+
+    .btn:hover { transform: translateY(-2px); box-shadow: 0 8px 24px rgba(200,245,100,0.25); }
+    .btn:active { transform: translateY(0); }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+
+    /* Spinner */
+    .spinner {
+      width: 16px; height: 16px;
+      border: 2px solid rgba(0,0,0,0.3);
+      border-top-color: #0a0a0f;
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+      display: none;
+    }
+
+    /* Result */
+    .result-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 36px;
+      display: none;
+      animation: fadeUp 0.4s ease both;
+    }
+
+    .result-card.show { display: block; }
+
+    .sentiment-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 2rem;
+      font-weight: 800;
+      letter-spacing: -1px;
+      margin-bottom: 28px;
+    }
+
+    .sentiment-dot {
+      width: 14px; height: 14px;
+      border-radius: 50%;
+      animation: pulse 1.5s ease infinite;
+    }
+
+    .badge-positive { color: var(--positive); }
+    .badge-positive .sentiment-dot { background: var(--positive); }
+
+    .badge-negative { color: var(--negative); }
+    .badge-negative .sentiment-dot { background: var(--negative); }
+
+    .badge-neutral { color: var(--neutral); }
+    .badge-neutral .sentiment-dot { background: var(--neutral); }
+
+    .scores-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+      margin-bottom: 24px;
+    }
+
+    .score-box {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 20px;
+    }
+
+    .score-label {
+      font-family: 'DM Mono', monospace;
+      font-size: 11px;
+      color: var(--muted);
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      margin-bottom: 8px;
+    }
+
+    .score-value {
+      font-size: 2rem;
+      font-weight: 800;
+      letter-spacing: -1px;
+    }
+
+    .score-range {
+      font-family: 'DM Mono', monospace;
+      font-size: 10px;
+      color: var(--muted);
+      margin-top: 4px;
+    }
+
+    /* Progress bars */
+    .bar-section { margin-top: 8px; }
+
+    .bar-label {
+      display: flex;
+      justify-content: space-between;
+      font-family: 'DM Mono', monospace;
+      font-size: 11px;
+      color: var(--muted);
+      margin-bottom: 8px;
+    }
+
+    .bar-track {
+      width: 100%;
+      height: 6px;
+      background: var(--bg);
+      border-radius: 3px;
+      overflow: hidden;
+      margin-bottom: 12px;
+    }
+
+    .bar-fill {
+      height: 100%;
+      border-radius: 3px;
+      transition: width 0.8s cubic-bezier(0.4,0,0.2,1);
+      width: 0%;
+    }
+
+    .bar-polarity { background: var(--accent); }
+    .bar-subjectivity { background: var(--neutral); }
+
+    /* Interpretation */
+    .interpretation {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 16px 20px;
+      font-family: 'DM Mono', monospace;
+      font-size: 12px;
+      color: var(--muted);
+      line-height: 1.7;
+    }
+
+    .interpretation strong { color: var(--text); }
+
+    /* Error */
+    .error-msg {
+      background: rgba(255, 77, 109, 0.1);
+      border: 1px solid var(--negative);
+      color: var(--negative);
+      border-radius: 10px;
+      padding: 14px 18px;
+      font-family: 'DM Mono', monospace;
+      font-size: 13px;
+      display: none;
+      margin-top: 12px;
+    }
+
+    /* Footer */
+    .footer {
+      text-align: center;
+      margin-top: 40px;
+      font-family: 'DM Mono', monospace;
+      font-size: 11px;
+      color: var(--muted);
+      animation: fadeUp 0.6s ease 0.3s both;
+    }
+
+    .footer a { color: var(--accent); text-decoration: none; }
+
+    /* Animations */
+    @keyframes fadeDown { from { opacity: 0; transform: translateY(-20px); } to { opacity: 1; transform: translateY(0); } }
+    @keyframes fadeUp { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.4; } }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <!-- Header -->
+    <div class="header">
+      <div class="logo-badge">✦ AI Powered</div>
+      <h1>Senti<span>Sense</span></h1>
+      <p class="subtitle">// polarity · subjectivity · classification</p>
+    </div>
+
+    <!-- Input Card -->
+    <div class="card">
+      <div class="card-label">// Input Text</div>
+      <textarea id="inputText" placeholder="Type or paste any text here — a review, tweet, paragraph, anything..."></textarea>
+      <div class="char-count"><span id="charCount">0</span> characters</div>
+
+      <div class="examples">
+        <div class="examples-label">// try an example</div>
+        <div class="pill-row">
+          <button class="pill pos" onclick="loadExample('I absolutely loved this product! It exceeded all my expectations.')">😊 Positive</button>
+          <button class="pill neg" onclick="loadExample('This was a terrible experience. I am extremely disappointed.')">😠 Negative</button>
+          <button class="pill neu" onclick="loadExample('The package arrived on Tuesday. It contained three items.')">😐 Neutral</button>
+        </div>
+      </div>
+
+      <button class="btn" id="analyzeBtn" onclick="analyzeSentiment()">
+        <div class="spinner" id="spinner"></div>
+        <span id="btnText">Analyze Sentiment</span>
+      </button>
+      <div class="error-msg" id="errorMsg"></div>
+    </div>
+
+    <!-- Result Card -->
+    <div class="result-card" id="resultCard">
+      <div class="card-label">// Analysis Result</div>
+
+      <div class="sentiment-badge" id="sentimentBadge">
+        <div class="sentiment-dot"></div>
+        <span id="sentimentText"></span>
+      </div>
+
+      <div class="scores-grid">
+        <div class="score-box">
+          <div class="score-label">Polarity</div>
+          <div class="score-value" id="polarityScore">—</div>
+          <div class="score-range">range: -1.0 → +1.0</div>
+        </div>
+        <div class="score-box">
+          <div class="score-label">Subjectivity</div>
+          <div class="score-value" id="subjectivityScore">—</div>
+          <div class="score-range">range: 0.0 → 1.0</div>
+        </div>
+      </div>
+
+      <!-- Visual Bars -->
+      <div class="bar-section">
+        <div class="bar-label"><span>Polarity (negativity → positivity)</span><span id="polarityPct"></span></div>
+        <div class="bar-track"><div class="bar-fill bar-polarity" id="polarityBar"></div></div>
+
+        <div class="bar-label"><span>Subjectivity (objective → subjective)</span><span id="subjectivityPct"></span></div>
+        <div class="bar-track"><div class="bar-fill bar-subjectivity" id="subjectivityBar"></div></div>
+      </div>
+
+      <!-- Interpretation -->
+      <div class="interpretation" id="interpretation"></div>
+    </div>
+
+    <div class="footer">
+      Built with <strong>Flask</strong> + <strong>TextBlob</strong> · 
+      <a href="https://github.com/" target="_blank">View on GitHub →</a>
+    </div>
+  </div>
+
+  <script>
+    const textarea = document.getElementById('inputText');
+    const charCount = document.getElementById('charCount');
+
+    textarea.addEventListener('input', () => {
+      charCount.textContent = textarea.value.length;
+    });
+
+    textarea.addEventListener('keydown', (e) => {
+      if (e.ctrlKey && e.key === 'Enter') analyzeSentiment();
+    });
+
+    function loadExample(text) {
+      textarea.value = text;
+      charCount.textContent = text.length;
+      textarea.focus();
+    }
+
+    async function analyzeSentiment() {
+      const text = textarea.value.trim();
+      const btn = document.getElementById('analyzeBtn');
+      const spinner = document.getElementById('spinner');
+      const btnText = document.getElementById('btnText');
+      const errorMsg = document.getElementById('errorMsg');
+
+      errorMsg.style.display = 'none';
+
+      if (!text) {
+        errorMsg.textContent = '⚠ Please enter some text before analyzing.';
+        errorMsg.style.display = 'block';
+        return;
+      }
+
+      // Loading state
+      btn.disabled = true;
+      spinner.style.display = 'block';
+      btnText.textContent = 'Analyzing...';
+
+      try {
+        const response = await fetch('/analyze', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ text })
+        });
+
+        const data = await response.json();
+
+        if (!response.ok) {
+          throw new Error(data.error || 'Something went wrong.');
+        }
+
+        displayResult(data);
+
+      } catch (err) {
+        errorMsg.textContent = '⚠ ' + err.message;
+        errorMsg.style.display = 'block';
+      } finally {
+        btn.disabled = false;
+        spinner.style.display = 'none';
+        btnText.textContent = 'Analyze Sentiment';
+      }
+    }
+
+    function displayResult(data) {
+      const resultCard = document.getElementById('resultCard');
+      const badge = document.getElementById('sentimentBadge');
+      const sentimentText = document.getElementById('sentimentText');
+      const polarityScore = document.getElementById('polarityScore');
+      const subjectivityScore = document.getElementById('subjectivityScore');
+      const polarityBar = document.getElementById('polarityBar');
+      const subjectivityBar = document.getElementById('subjectivityBar');
+      const polarityPct = document.getElementById('polarityPct');
+      const subjectivityPct = document.getElementById('subjectivityPct');
+      const interpretation = document.getElementById('interpretation');
+
+      // Sentiment badge
+      const icons = { Positive: '😊', Negative: '😠', Neutral: '😐' };
+      sentimentText.textContent = icons[data.sentiment] + ' ' + data.sentiment;
+      badge.className = 'sentiment-badge badge-' + data.sentiment.toLowerCase();
+
+      // Scores
+      polarityScore.textContent = data.polarity;
+      subjectivityScore.textContent = data.subjectivity;
+
+      // Bars — convert polarity from [-1,1] to [0,100]%
+      const polarityPctVal = Math.round(((data.polarity + 1) / 2) * 100);
+      const subjectivityPctVal = Math.round(data.subjectivity * 100);
+
+      polarityPct.textContent = polarityPctVal + '%';
+      subjectivityPct.textContent = subjectivityPctVal + '%';
+
+      setTimeout(() => {
+        polarityBar.style.width = polarityPctVal + '%';
+        subjectivityBar.style.width = subjectivityPctVal + '%';
+      }, 50);
+
+      // Interpretation text
+      const subLabel = data.subjectivity > 0.5 ? 'highly subjective (personal opinion)' : 'fairly objective (factual)';
+      const polLabel = data.polarity > 0.1 ? 'positive' : data.polarity < -0.1 ? 'negative' : 'neutral';
+
+      interpretation.innerHTML = `
+        <strong>What does this mean?</strong><br>
+        The text expresses a <strong>${polLabel}</strong> sentiment with a polarity of <strong>${data.polarity}</strong>
+        (where −1 = very negative, 0 = neutral, +1 = very positive).<br><br>
+        The subjectivity score is <strong>${data.subjectivity}</strong>, meaning the text is ${subLabel}
+        (0 = completely objective, 1 = completely subjective).
+      `;
+
+      // Show result
+      resultCard.classList.add('show');
+      resultCard.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+  </script>
+</body>
+</html>
